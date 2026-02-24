@@ -13,6 +13,7 @@ import torch
 import torch.nn as nn
 from lightning_utilities.core.imports import RequirementCache
 from .gated_delta_net import GatedDeltaNet
+from .energy_balanced_gated_delta_net import EnergyBalancedGatedDeltaNet
 from typing_extensions import Self
 from lit_gpt.config import Config
 from xformers.ops import SwiGLU
@@ -283,9 +284,21 @@ class Block(nn.Module):
     def __init__(self, config: Config, layer_idx: int) -> None:
         super().__init__()
         self.norm_1 = config.norm_class(config.n_embd, eps=config.norm_eps)
-        self.use_gated_deltanet = layer_idx % config.gated_delta_per_layer == 0 if config.gated_delta_per_layer >0 else False              
+        self.use_gated_deltanet = layer_idx % config.gated_delta_per_layer == 0 if config.gated_delta_per_layer >0 else False
         if self.use_gated_deltanet:
-            self.attn = GatedDeltaNet(hidden_size=config.n_embd)      
+            if getattr(config, 'energy_balanced', False):
+                self.attn = EnergyBalancedGatedDeltaNet(
+                    hidden_size=config.n_embd,
+                    energy_rank=getattr(config, 'energy_rank', None),
+                    energy_threshold=getattr(config, 'energy_threshold', 0.1),
+                    energy_ema_decay=getattr(config, 'energy_ema_decay', 0.99),
+                    energy_recompute_interval=getattr(config, 'energy_recompute_interval', 1),
+                    energy_detach_projection=getattr(config, 'energy_detach_projection', True),
+                    use_residual_energy_gate=getattr(config, 'use_residual_energy_gate', False),
+                    residual_energy_threshold_init=getattr(config, 'residual_energy_threshold_init', 0.01),
+                )
+            else:
+                self.attn = GatedDeltaNet(hidden_size=config.n_embd)
         else:
             self.attn = CausalSelfAttention(config, n_embd= config.n_embd, layer_idx= layer_idx, )
         if not config.shared_attention_norm and config.mlp and not config.parallel_residual:

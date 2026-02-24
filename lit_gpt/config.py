@@ -43,6 +43,15 @@ class Config:
     mamba_init: bool = False
     attn_layer_pos: str = None
     gated_delta_per_layer: int = -1
+    # Energy-Balanced Selective Memory parameters
+    energy_balanced: bool = False
+    energy_rank: Optional[int] = None  # None = adaptive rank
+    energy_threshold: float = 0.1  # for adaptive rank: fraction of energy to discard
+    energy_ema_decay: float = 0.99  # EMA decay for covariance tracking
+    energy_recompute_interval: int = 1  # steps between projection recomputation
+    energy_detach_projection: bool = True  # don't backprop through projection
+    use_residual_energy_gate: bool = False  # residual energy skip gate
+    residual_energy_threshold_init: float = 0.01  # initial skip threshold
     n_query_groups: Optional[int] = None
     shared_attention_norm: bool = False
     _norm_class: Literal["LayerNorm", "RMSNorm"] = "LayerNorm"
@@ -181,5 +190,107 @@ GatedDeltaNet = [
     ),
 ]
 configs.extend(GatedDeltaNet)
+
+EnergyBalancedGatedDeltaNet = [
+    dict(
+        org="NVIDIA",
+        name="EB_GatedDeltaNet_0.4B",
+        block_size=4096,
+        vocab_size=32000,
+        padding_multiple=64,
+        gated_delta_per_layer=1,
+        n_layer=11,
+        n_head=12,
+        n_embd=1536,
+        rotary_percentage=1.0,
+        parallel_residual=False,
+        bias=False,
+        _norm_class="FusedRMSNorm",
+        norm_eps=1e-5,
+        _mlp_class="LLaMAMLP",
+        intermediate_size=6144,
+        local_window=2048,
+        mamba_init=True,
+        energy_balanced=True,
+        energy_rank=None,
+        energy_threshold=0.1,
+        energy_ema_decay=0.99,
+    ),
+    dict(
+        org="NVIDIA",
+        name="EB_GatedDeltaNet_1.3B",
+        block_size=4096,
+        vocab_size=32000,
+        padding_multiple=64,
+        gated_delta_per_layer=1,
+        n_layer=16,
+        n_head=16,
+        n_embd=2400,
+        rotary_percentage=1.0,
+        parallel_residual=False,
+        bias=False,
+        _norm_class="FusedRMSNorm",
+        norm_eps=1e-5,
+        _mlp_class="LLaMAMLP",
+        intermediate_size=5888,
+        local_window=2048,
+        mamba_init=True,
+        energy_balanced=True,
+        energy_rank=None,
+        energy_threshold=0.1,
+        energy_ema_decay=0.99,
+    ),
+    dict(
+        org="NVIDIA",
+        name="EB_GatedDeltaNet_FixedRank_0.4B",
+        block_size=4096,
+        vocab_size=32000,
+        padding_multiple=64,
+        gated_delta_per_layer=1,
+        n_layer=11,
+        n_head=12,
+        n_embd=1536,
+        rotary_percentage=1.0,
+        parallel_residual=False,
+        bias=False,
+        _norm_class="FusedRMSNorm",
+        norm_eps=1e-5,
+        _mlp_class="LLaMAMLP",
+        intermediate_size=6144,
+        local_window=2048,
+        mamba_init=True,
+        energy_balanced=True,
+        energy_rank=64,
+        energy_threshold=0.1,
+        energy_ema_decay=0.99,
+    ),
+    dict(
+        org="NVIDIA",
+        name="EB_GatedDeltaNet_ResGate_0.4B",
+        block_size=4096,
+        vocab_size=32000,
+        padding_multiple=64,
+        gated_delta_per_layer=1,
+        n_layer=11,
+        n_head=12,
+        n_embd=1536,
+        rotary_percentage=1.0,
+        parallel_residual=False,
+        bias=False,
+        _norm_class="FusedRMSNorm",
+        norm_eps=1e-5,
+        _mlp_class="LLaMAMLP",
+        intermediate_size=6144,
+        local_window=2048,
+        mamba_init=True,
+        energy_balanced=True,
+        energy_rank=None,
+        energy_threshold=0.1,
+        energy_ema_decay=0.99,
+        use_residual_energy_gate=True,
+        residual_energy_threshold_init=0.01,
+    ),
+]
+configs.extend(EnergyBalancedGatedDeltaNet)
 
 name_to_config = {config["name"]: config for config in configs}
